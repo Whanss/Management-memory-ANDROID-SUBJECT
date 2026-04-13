@@ -1,5 +1,6 @@
 package com.ikhwan.belajarapi.resourcemanagement
 
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -8,17 +9,16 @@ import androidx.activity.addCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
+import com.ikhwan.belajarapi.LoginActivity
 import com.ikhwan.belajarapi.R
+import com.ikhwan.belajarapi.servicebuilder.auth.SessionManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
-    // Variabel UI yang perlu diakses di luar onCreate
+    private lateinit var sessionManager: SessionManager
     private var tvResWeak: TextView? = null
     private var tvResThread: TextView? = null
     private var tvResResource: TextView? = null
@@ -27,34 +27,34 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
+        // Menyamakan warna status bar dengan toolbar agar tidak ada garis pemisah
+        window.statusBarColor = android.graphics.Color.parseColor("#1E1E1E")
+        
         setContentView(R.layout.activity_main)
 
-        // Setup Toolbar & Insets
+        sessionManager = SessionManager(this)
+
+        // Setup Toolbar
         val toolbar = findViewById<Toolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayShowTitleEnabled(false)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.toolbar)) { view, insets ->
-            val statusBar = insets.getInsets(WindowInsetsCompat.Type.statusBars())
-            view.updatePadding(top = statusBar.top)
-            insets
-        }
-
-        // Handle Tombol BACK (Penting untuk tes Memory Leak)
         onBackPressedDispatcher.addCallback(this) {
             Log.d("MemoryTask", "Back ditekan - Activity dihancurkan.")
             finish()
         }
 
-        // Inisialisasi TextView & ProgressBar
+        // Inisialisasi UI
         tvResWeak = findViewById(R.id.tv_status)
         tvResThread = findViewById(R.id.tv_res_thread)
         tvResResource = findViewById(R.id.tv_res_resource)
         pbThread = findViewById(R.id.pb_thread)
         pbResource = findViewById(R.id.pb_resource)
 
-        // Tombol-tombol (Cukup lokal di onCreate karena hanya untuk set listener)
         findViewById<ImageButton>(R.id.btn_info).setOnClickListener { showInfoDialog() }
+        findViewById<ImageButton>(R.id.btn_logout).setOnClickListener { showLogoutDialog() }
+        
         findViewById<Button>(R.id.btn_weak_ref).setOnClickListener { runWeakReferenceTask() }
         findViewById<Button>(R.id.btn_thread_dispatchers).setOnClickListener { runThreadTask() }
         
@@ -64,6 +64,21 @@ class MainActivity : AppCompatActivity() {
             runResourceTask(triggerError = true)
             true
         }
+    }
+
+    private fun showLogoutDialog() {
+        AlertDialog.Builder(this, R.style.DarkDialogTheme)
+            .setTitle("Logout")
+            .setMessage("Apakah Anda yakin ingin keluar?")
+            .setPositiveButton("Ya") { _, _ ->
+                sessionManager.logout()
+                val intent = Intent(this, LoginActivity::class.java)
+                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                startActivity(intent)
+                finish()
+            }
+            .setNegativeButton("Tidak", null)
+            .show()
     }
 
     private fun runWeakReferenceTask() {
